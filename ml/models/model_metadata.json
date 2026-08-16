@@ -1,0 +1,32 @@
+{
+  "features": [
+    "age",
+    "bmi",
+    "exercise_days",
+    "sleep_hours",
+    "stress_level",
+    "smoking",
+    "alcohol",
+    "diet_quality",
+    "family_history_score"
+  ],
+  "metrics": {
+    "accuracy": 0.75625,
+    "precision": 0.788135593220339,
+    "recall": 0.8691588785046729,
+    "f1": 0.8266666666666667,
+    "roc_auc": 0.8139657908658084,
+    "confusion_matrix": [
+      [
+        28,
+        25
+      ],
+      [
+        14,
+        93
+      ]
+    ]
+  },
+  "dataset": "demo_health_risk.csv",
+  "note": "Demo dataset for software validation; replace with an ethically sourced Kaggle dataset before research claims."
+}
