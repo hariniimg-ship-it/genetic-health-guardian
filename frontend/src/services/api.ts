@@ -1,49 +1,47 @@
-const API = "http://127.0.0.1:8000";
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  "http://127.0.0.1:8000";
 
-type RequestOptions = {
-  method?: string;
-  body?: any;
-  headers?: Record<string, string>;
-};
-
-async function request<T = any>(
+export async function api<T = any>(
   path: string,
-  options: RequestOptions = {}
+  options: RequestInit = {}
 ): Promise<T> {
   const token = localStorage.getItem("token");
+  const headers = new Headers(options.headers || {});
 
-  const headers: Record<string, string> = {
-    ...(options.headers || {}),
-  };
-
-  if (
-    options.body !== undefined &&
-    !(options.body instanceof FormData)
-  ) {
-    headers["Content-Type"] = "application/json";
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
   }
 
   if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API}${path}`, {
-    method: options.method || "GET",
-    headers,
-    body:
-      options.body === undefined
-        ? undefined
-        : options.body instanceof FormData
-        ? options.body
-        : JSON.stringify(options.body),
-  });
-
-  let data: any = null;
+  let response: Response;
 
   try {
-    data = await response.json();
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+    });
   } catch {
-    data = null;
+    throw new Error(
+      "Cannot connect to backend. Please make sure FastAPI is running on port 8000."
+    );
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  let data: any;
+
+  if (contentType.includes("application/json")) {
+    data = await response.json().catch(() => ({
+      detail: "Server returned invalid JSON.",
+    }));
+  } else {
+    const text = await response.text();
+    data = {
+      detail: text || "Server returned an empty response.",
+    };
   }
 
   if (!response.ok) {
@@ -53,159 +51,100 @@ async function request<T = any>(
       `Request failed with status ${response.status}`;
 
     throw new Error(
-      Array.isArray(message)
-        ? message
-            .map((item: any) => item?.msg || String(item))
-            .join(", ")
-        : String(message)
+      typeof message === "string" ? message : JSON.stringify(message)
     );
   }
 
   return data as T;
 }
 
-/* AUTH */
-
-export async function login(payload: {
-  email: string;
-  password: string;
-}) {
-  const data = await request("/auth/login", {
+/* Authentication */
+export const login = (data: any) =>
+  api("/auth/login", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(data),
   });
 
-  if (data?.access_token) {
-    localStorage.setItem("token", data.access_token);
-  }
-
-  if (data?.role) {
-    localStorage.setItem("role", data.role);
-  }
-
-  return data;
-}
-
-export async function register(payload: {
-  email: string;
-  password: string;
-  full_name: string;
-  role: string;
-  license_number?: string | null;
-  specialization?: string | null;
-}) {
-  const data = await request("/auth/register", {
+export const register = (data: any) =>
+  api("/auth/register", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(data),
   });
 
-  if (data?.access_token) {
-    localStorage.setItem("token", data.access_token);
-  }
+/* Profile */
+export const profile = () => api("/profile");
 
-  if (data?.role) {
-    localStorage.setItem("role", data.role);
-  }
-
-  return data;
-}
-
-/* PROFILE */
-
-export async function profile() {
-  return request("/profile");
-}
-
-export async function saveProfile(payload: any) {
-  return request("/profile", {
+export const saveProfile = (data: any) =>
+  api("/profile", {
     method: "PUT",
-    body: payload,
+    body: JSON.stringify(data),
   });
-}
 
-/* PREDICTION */
-
-export async function predict(payload: any) {
-  return request("/predict", {
+/* ML */
+export const predict = (data: any) =>
+  api("/predict", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(data),
   });
-}
 
-/* WHAT IF */
-
-export async function whatIf(payload: {
-  current: any;
-  changes: any;
-}) {
-  return request("/what-if", {
+export const recs = (data: any) =>
+  api("/recommendations", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(data),
   });
-}
 
-/* HISTORY */
+export const explain = (data: any) =>
+  api("/explain", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 
-export async function history() {
-  return request("/history");
-}
+export const whatIf = (data: any) =>
+  api("/what-if", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 
-/* DOCTORS */
+export const history = () => api("/history");
 
-export async function doctors() {
-  return request("/doctors");
-}
+/* Doctors */
+export const doctors = () => api("/doctors");
 
-/* MEDICAL RECORDS */
-
-export async function uploadMedicalRecord(file: File) {
+/* Medical records */
+export const uploadMedicalRecord = (file: File) => {
   const formData = new FormData();
-
   formData.append("file", file);
 
-  return request("/medical-records/upload", {
+  return api("/medical-records/upload", {
     method: "POST",
     body: formData,
   });
-}
+};
 
-export async function medicalRecords() {
-  return request("/medical-records");
-}
+export const medicalRecords = () =>
+  api("/medical-records");
 
-/* TRACKING */
+export const medicalRecord = (recordId: number | string) =>
+  api(`/medical-records/${recordId}`);
 
-export async function tracking() {
-  return request("/tracking");
-}
+/* Tracking */
+export const tracking = () => api("/tracking");
 
-export async function saveTracking(payload: any) {
-  return request("/tracking", {
+export const saveTracking = (data: any) =>
+  api("/tracking", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(data),
   });
-}
 
-/* CARE SEARCH */
-export async function searchCare(
+/* Care search */
+export const searchCare = (
   location: string,
   specialty: string
-) {
-  const params = new URLSearchParams();
+) => {
+  const params = new URLSearchParams({
+    location,
+    specialty,
+  });
 
-  params.set("location", location);
-  params.set("care_type", specialty);
-
-  return request(
-    `/care/search?${params.toString()}`
-  );
-}
-
-/* GENERIC API */
-
-export async function api(
-  path: string,
-  options: RequestOptions = {}
-) {
-  return request(path, options);
-}
+  return api(`/care/search?${params.toString()}`);
+};
